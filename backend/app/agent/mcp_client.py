@@ -1,7 +1,7 @@
 from contextlib import AsyncExitStack
 from typing import Any
 
-import httpx2
+import httpx
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
@@ -24,7 +24,7 @@ class TwiggyMCPClient:
             "Authorization": f"Bearer {self.token}"
         }
 
-        self.http_client = httpx2.AsyncClient(
+        self.http_client = httpx.AsyncClient(
             headers=headers,
             timeout=30.0,
         )

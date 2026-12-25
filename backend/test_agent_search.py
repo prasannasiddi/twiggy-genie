@@ -2,7 +2,7 @@
 import asyncio
 import pprint
 
-import httpx2
+import httpx
 
 from app.agent.agent import TwiggyAgent
 from app.agent.mcp_client import TwiggyMCPClient
@@ -10,17 +10,18 @@ from app.agent.tool_executor import TwiggyToolExecutor
 
 
 API_URL = "http://127.0.0.1:8000"
+USER_CITY = "Hyderabad"
 
 
 async def main():
     # 1. Create a fresh evaluation user.
-    async with httpx2.AsyncClient() as http:
+    async with httpx.AsyncClient() as http:
         response = await http.post(
             f"{API_URL}/api/eval/token",
             json={
                 "diet": "veg",
                 "allergens": ["peanut"],
-                "city": "Hyderabad",
+                "city": USER_CITY,
                 "budget": 500,
             },
         )
@@ -37,7 +38,12 @@ async def main():
         print("2. Authenticated MCP connection successful.")
 
         executor = TwiggyToolExecutor(mcp_client)
-        agent = TwiggyAgent(executor)
+
+        # Pass the authenticated user's registered city.
+        agent = TwiggyAgent(
+            executor,
+            user_city=USER_CITY,
+        )
 
         # 3. Request a preview without placing the order.
         print("\n3. Requesting order preview...")

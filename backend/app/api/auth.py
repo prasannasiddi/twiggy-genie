@@ -39,6 +39,8 @@ def create_eval_token(
         allergens=payload.allergens,
         city=payload.city,
         default_budget=payload.budget,
+        latitude=payload.latitude,
+        longitude=payload.longitude,
     )
 
     db.add(user)
@@ -63,7 +65,7 @@ def signup(
 
     existing_user = (
         db.query(User)
-        .filter(User.email == payload.email)
+        .filter(User.email == str(payload.email).lower())
         .first()
     )
 
@@ -83,6 +85,8 @@ def signup(
         city=payload.city.strip(),
         address=payload.address,
         default_budget=payload.default_budget,
+        latitude=payload.latitude,
+        longitude=payload.longitude,
     )
 
     db.add(user)

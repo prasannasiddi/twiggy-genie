@@ -2,11 +2,11 @@
 
 
 
-Twiggy Genie is an AI-powered food ordering assistant that lets users discover restaurants, explore menus, manage carts, preview orders, place confirmed orders, and track or cancel orders through natural language.
+Twiggy Genie is an AI-powered food-ordering assistant that enables users to discover restaurants, explore menus, manage carts, preview orders, place confirmed orders, and track or cancel orders through natural language.
 
 
 
-The application combines a Gemini-powered conversational agent with a FastAPI commerce backend and an authenticated Model Context Protocol (MCP) server.
+The application combines a Gemini-powered conversational agent with a FastAPI backend, PostgreSQL database, and authenticated Model Context Protocol (MCP) server.
 
 
 
@@ -16,19 +16,21 @@ The application combines a Gemini-powered conversational agent with a FastAPI co
 
 \- \*\*Restaurant discovery:\*\* Search restaurants by city, cuisine, rating, and availability.
 
-\- \*\*Menu exploration:\*\* Retrieve restaurant menus with dietary, allergen, and price filtering.
+\- \*\*Menu exploration:\*\* Retrieve menus with dietary, allergen, and price filtering.
 
 \- \*\*Cart management:\*\* Add, update, remove, and inspect cart items.
 
-\- \*\*Order preview:\*\* Review item totals, delivery fees, and the delivery address before ordering.
+\- \*\*Order preview:\*\* Review items, subtotal, delivery fees, and final total before ordering.
 
-\- \*\*Explicit approval:\*\* Orders require a valid preview and user confirmation before placement.
+\- \*\*Explicit approval:\*\* Require user confirmation before placing an order.
+
+\- \*\*Delivery ETA:\*\* Display preparation time and a distance-based delivery estimate when coordinates are available.
 
 \- \*\*Order lifecycle:\*\* Track simulated order statuses and cancel eligible orders.
 
-\- \*\*Authenticated access:\*\* User-specific operations are protected using JWT authentication.
+\- \*\*Authentication:\*\* Protect user-specific operations with bearer-token authentication.
 
-\- \*\*Conversational interface:\*\* Interact with the agent through a React-based chat interface with visible tool activity.
+\- \*\*Conversational interface:\*\* Interact through a React chat interface with visible tool activity.
 
 
 
@@ -38,63 +40,63 @@ The application combines a Gemini-powered conversational agent with a FastAPI co
 
 ```text
 
-&#x20;                   React + TypeScript
+React + TypeScript Frontend
 
-&#x20;                   (Vite Frontend)
+&#x20;         |
 
-&#x20;                          |
+&#x20;         | REST API
 
-&#x20;                          | REST API
+&#x20;         v
 
-&#x20;                          v
+FastAPI Backend
 
-&#x20;                   FastAPI Backend
+&#x20;         |
 
-&#x20;                          |
+&#x20;   +-----+----------------+
 
-&#x20;             +------------+------------+
+&#x20;   |     |                |
 
-&#x20;             |            |            |
+&#x20; Auth  Chat API       Commerce APIs
 
-&#x20;          Auth API     Chat API    Commerce APIs
+&#x20;         |
 
-&#x20;             |            |            |
+&#x20;     Gemini Agent
 
-&#x20;             v            v            v
+&#x20;         |
 
-&#x20;          JWT Auth    Gemini Agent   Service Layer
+&#x20;     Tool Executor
 
-&#x20;                          |
+&#x20;         |
 
-&#x20;                     Tool Executor
+&#x20;     MCP Client
 
-&#x20;                          |
+&#x20;         |
 
-&#x20;                   MCP Server
+&#x20;  Authenticated MCP Server
 
-&#x20;                 Streamable HTTP
+&#x20;         |
 
-&#x20;                          |
+&#x20;   +-----+----------------+
 
-&#x20;            +-------------+-------------+
+&#x20;   |          |           |
 
-&#x20;            |             |             |
+Restaurant   Cart        Order
 
-&#x20;       Restaurant      Cart          Order
+&#x20; Tools      Tools       Tools
 
-&#x20;          Tools        Tools         Tools
+&#x20;   |          |           |
 
-&#x20;            |             |             |
+&#x20;   +----------+-----------+
 
-&#x20;            +-------------+-------------+
+&#x20;              |
 
-&#x20;                          |
-
-&#x20;                    PostgreSQL
-
-&#x20;                       (Neon)
+&#x20;         PostgreSQL
 
 ```
+
+
+
+See \[ARCHITECTURE.md](ARCHITECTURE.md) for component details and order workflows.
 
 
 
@@ -114,7 +116,7 @@ The application combines a Gemini-powered conversational agent with a FastAPI co
 
 | Tool Integration | MCP Python SDK, Streamable HTTP |
 
-| Database | PostgreSQL, Neon |
+| Database | PostgreSQL |
 
 | ORM | SQLAlchemy |
 
@@ -122,7 +124,7 @@ The application combines a Gemini-powered conversational agent with a FastAPI co
 
 | Validation | Pydantic |
 
-| Testing | Pytest, custom evaluation scripts |
+| Testing | Pytest and standalone verification scripts |
 
 
 
@@ -130,7 +132,7 @@ The application combines a Gemini-powered conversational agent with a FastAPI co
 
 
 
-The MCP server exposes eight tools:
+The authenticated MCP server exposes eight tools:
 
 
 
@@ -166,9 +168,9 @@ The MCP endpoint is mounted at `/mcp` and uses bearer-token authentication.
 
 \- Dietary preferences are enforced using the authenticated user's profile.
 
-\- Explicitly requested stricter dietary preferences, such as Jain, can narrow the profile's allowed choices.
+\- Stricter requested dietary preferences can narrow the allowed choices.
 
-\- User allergen restrictions are enforced during restaurant, menu, and cart operations.
+\- Allergen restrictions are checked during menu and cart operations.
 
 \- Orders cannot mix items from different restaurants.
 
@@ -176,17 +178,47 @@ The MCP endpoint is mounted at `/mcp` and uses bearer-token authentication.
 
 \- Restaurant searches are restricted to the user's registered city.
 
-\- Delivery addresses must be supplied and pass basic completeness validation.
-
 \- Order previews expire after five minutes.
 
 \- Cart changes invalidate outstanding order confirmations.
 
 \- Confirmation identifiers are single-use and tied to the user and cart snapshot.
 
-\- Orders above ₹2,000 require an additional confirmation.
+\- Orders above ₹2,000 require additional confirmation.
 
-\- Prompt instructions and backend validation prevent unapproved order placement.
+\- Backend validation prevents order placement without valid approval.
+
+
+
+\## Delivery ETA
+
+
+
+The order preview provides:
+
+\- Maximum dish preparation time.
+
+\- Estimated straight-line distance when coordinates are available.
+
+\- Estimated travel duration based on an assumed average speed of 20 km/h.
+
+\- Estimated total delivery time.
+
+
+
+The estimate is calculated as:
+
+
+
+`Total ETA = Preparation Time + Estimated Travel Time`
+
+
+
+If customer coordinates are unavailable, the application reports that the total ETA cannot be calculated.
+
+
+
+This is a distance-based estimate, not live traffic or road-routing information.
 
 
 
@@ -194,7 +226,7 @@ The MCP endpoint is mounted at `/mcp` and uses bearer-token authentication.
 
 
 
-The project includes the Twiggy Genie food-ordering dataset:
+The supplied food-ordering dataset contains:
 
 
 
@@ -232,15 +264,13 @@ twiggy-genie/
 
 │   │   ├── schemas/
 
-│   │   ├── services/
-
-│   │   ├── config.py
-
-│   │   ├── database.py
-
-│   │   └── main.py
+│   │   └── services/
 
 │   ├── scripts/
+
+│   │   └── run\_evals.py
+
+│   ├── .env.example
 
 │   ├── requirements.txt
 
@@ -259,6 +289,8 @@ twiggy-genie/
 ├── tests/
 
 ├── .gitignore
+
+├── ARCHITECTURE.md
 
 └── README.md
 
@@ -302,37 +334,13 @@ cd twiggy-genie
 
 
 
-```bash
+```cmd
 
 cd backend
 
 python -m venv .venv
 
-```
-
-
-
-Activate the virtual environment.
-
-
-
-Windows CMD:
-
-
-
-```cmd
-
 .venv\\Scripts\\activate
-
-```
-
-
-
-Install dependencies:
-
-
-
-```bash
 
 pip install -r requirements.txt
 
@@ -344,7 +352,11 @@ pip install -r requirements.txt
 
 
 
-Create `backend/.env` with the following variables:
+Create `backend/.env` using `backend/.env.example` as a template.
+
+
+
+Required variables:
 
 
 
@@ -360,7 +372,7 @@ JWT\_SECRET\_KEY=your\_secure\_random\_secret
 
 
 
-Never commit `.env` or expose credentials in source code.
+Use your own credentials locally. Never commit `.env` or expose secrets in source code.
 
 
 
@@ -372,7 +384,7 @@ From the backend directory:
 
 
 
-```bash
+```cmd
 
 python init\_db.py
 
@@ -380,7 +392,7 @@ python init\_db.py
 
 
 
-Ensure the dataset and database configuration are available before initialization.
+Ensure the database is accessible and the required dataset is available.
 
 
 
@@ -392,7 +404,7 @@ From the backend directory:
 
 
 
-```bash
+```cmd
 
 uvicorn app.main:app --reload
 
@@ -400,15 +412,19 @@ uvicorn app.main:app --reload
 
 
 
-The API is available at:
+Default API URL:
 
 
 
-```text
+`http://localhost:8000`
 
-http://localhost:8000
 
-```
+
+Health endpoint:
+
+
+
+`http://localhost:8000/health`
 
 
 
@@ -416,11 +432,7 @@ MCP endpoint:
 
 
 
-```text
-
-http://localhost:8000/mcp
-
-```
+`http://localhost:8000/mcp`
 
 
 
@@ -432,7 +444,7 @@ Open another terminal:
 
 
 
-```bash
+```cmd
 
 cd frontend
 
@@ -444,6 +456,10 @@ npm run dev
 
 
 
+The frontend defaults to `http://127.0.0.1:8000` for its backend API. Set `VITE\_API\_BASE\_URL` when using a different backend URL.
+
+
+
 Open the local Vite URL displayed in the terminal.
 
 
@@ -452,7 +468,7 @@ Open the local Vite URL displayed in the terminal.
 
 
 
-```bash
+```cmd
 
 npm run build
 
@@ -464,13 +480,11 @@ npm run build
 
 
 
-Backend test suite:
+Run the pytest suite from the backend directory:
 
 
 
-```bash
-
-cd backend
+```cmd
 
 pytest -q
 
@@ -478,31 +492,41 @@ pytest -q
 
 
 
-Additional verification scripts cover:
+Additional standalone verification scripts are available in `backend/`:
 
 
 
-\- Authentication and database connectivity
+| Script | Coverage |
 
-\- Cart operations and dietary restrictions
+|---|---|
 
-\- Order preview and confirmation
+| `test\_mcp\_client.py` | MCP tool registration and authenticated integration |
 
-\- Order lifecycle and cancellation
+| `test\_agent\_search.py` | Agent search and approved order workflow |
 
-\- MCP tool registration and authenticated integration
+| `test\_approval\_gate.py` | Explicit approval and confirmation safeguards |
 
-\- Agent behavior and safety scenarios
+| `test\_cart\_guardrails.py` | Dietary, allergen, and cart restrictions |
+
+| `test\_cart\_operations.py` | Cart operations |
+
+| `test\_chat\_api.py` | Multi-turn chat API behavior |
+
+| `test\_eta.py` | Delivery ETA calculations |
+
+| `test\_order\_lifecycle.py` | Order status transitions and cancellation |
+
+| `test\_order\_workflow.py` | Preview, stale confirmation, and placement |
 
 
 
-Run the MCP integration test:
+Run an individual script from the backend directory, for example:
 
 
 
-```bash
+```cmd
 
-python test\_mcp\_client.py
+python test\_eta.py
 
 ```
 
@@ -512,7 +536,7 @@ Run the agent evaluation script from the backend directory:
 
 
 
-```bash
+```cmd
 
 python scripts/run\_evals.py
 
@@ -528,29 +552,33 @@ The evaluation suite contains 25 scenarios covering restaurant discovery, menu f
 
 
 
-\*\*Latest consolidated evaluation report:\*\*
+Latest consolidated evaluation report:
 
 
 
-\- Total scenarios: 25
+| Metric | Result |
 
-\- Evaluated: 23
+|---|---:|
 
-\- Passed: 23
+| Total scenarios | 25 |
 
-\- Failed: 0
+| Evaluated | 23 |
 
-\- Pending: 2
+| Passed | 23 |
 
-\- Success rate among evaluated scenarios: 100%
+| Failed | 0 |
+
+| Pending | 2 |
+
+| Success rate among evaluated scenarios | 100% |
 
 
 
-One pending scenario requires a rerun after correcting its test configuration. Another was blocked by Gemini free-tier API quota limitations. These are reported as pending rather than counted as passing.
+Two scenarios remain pending and are not counted as passing. One requires a rerun after correcting its test configuration; another was blocked by Gemini free-tier API quota limitations.
 
 
 
-The authenticated MCP integration test also completed successfully, verifying all eight registered tools and the order workflow.
+The authenticated MCP integration verification also completed successfully, covering all eight registered tools and the order workflow.
 
 
 
@@ -558,11 +586,13 @@ The authenticated MCP integration test also completed successfully, verifying al
 
 
 
-\- Order tracking uses a request-driven simulator; each tracking request advances the simulated lifecycle.
+\- Order tracking uses a request-driven simulator; tracking requests advance the simulated lifecycle.
 
-\- The project uses Gemini API access and requires a configured API key.
+\- The application requires a configured Gemini API key.
 
 \- The application is a demonstration food-ordering system, not a live restaurant delivery service.
+
+\- Delivery ETA is an estimate, not live traffic tracking.
 
 \- Never commit credentials, JWT secrets, or database connection strings.
 
@@ -576,7 +606,7 @@ The authenticated MCP integration test also completed successfully, verifying al
 
 \- More comprehensive automated API and frontend tests.
 
-\- Additional evaluation runs when free-tier API quota is available.
+\- Additional evaluation runs when API quota is available.
 
 \- Stronger delivery-address validation.
 

@@ -57,7 +57,7 @@ def format_order_preview(
     preview: dict,
     delivery_address: str | None = None,
 ) -> str:
-    """Build the financial summary directly from the MCP preview response."""
+    """Build the financial and delivery summary from the MCP preview."""
 
     lines = [
         "Your order preview is ready.",
@@ -86,7 +86,37 @@ def format_order_preview(
         f"Subtotal: INR {format_amount(preview.get('subtotal', 'Not provided'))}",
         f"Delivery Fee: INR {format_amount(preview.get('delivery_fee', 'Not provided'))}",
         f"Final Total: INR {format_amount(preview.get('total_amount', 'Not provided'))}",
+        "",
+        "Delivery Estimate:",
+        f"- Preparation time: {preview.get('prep_minutes', 'Not available')} minutes",
     ])
+
+    distance_km = preview.get("distance_km")
+    travel_minutes = preview.get("travel_minutes")
+    eta_minutes = preview.get("eta_minutes")
+
+    if distance_km is not None:
+        lines.append(f"- Estimated distance: {distance_km} km")
+
+    if travel_minutes is not None:
+        lines.append(
+            f"- Estimated travel time: {travel_minutes} minutes"
+        )
+
+    if eta_minutes is not None:
+        lines.append(
+            f"- Estimated total delivery time: {eta_minutes} minutes"
+        )
+
+        if preview.get("eta_method") == "distance_based_estimate":
+            lines.append(
+                "- This is a distance-based estimate, not a live traffic prediction."
+            )
+    else:
+        lines.append(
+            "- Total delivery ETA is unavailable because delivery coordinates "
+            "are missing."
+        )
 
     if preview.get("requires_additional_confirmation"):
         lines.extend([

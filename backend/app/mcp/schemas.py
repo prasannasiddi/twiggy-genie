@@ -1,5 +1,5 @@
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 
 
 class RestaurantSummary(BaseModel):
@@ -90,6 +90,11 @@ class PreviewOrderOutput(BaseModel):
     total_amount: str
     currency: str
     requires_additional_confirmation: bool
+    prep_minutes: int
+    distance_km: float | None
+    travel_minutes: int | None
+    eta_minutes: int | None
+    eta_method: str
 
 
 class PlaceOrderOutput(BaseModel):
@@ -99,6 +104,11 @@ class PlaceOrderOutput(BaseModel):
     total_amount: str
     delivery_address: str
     created_at: str
+    prep_minutes: int
+    distance_km: float | None
+    travel_minutes: int | None
+    eta_minutes: int | None
+    eta_method: str
 
 
 class TrackOrderOutput(BaseModel):

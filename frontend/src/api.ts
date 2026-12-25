@@ -7,6 +7,8 @@ export interface EvalTokenProfile {
   allergens: string[];
   city: string;
   budget: number;
+  latitude?: number;
+  longitude?: number;
 }
 
 export interface EvalTokenResponse {
@@ -22,6 +24,8 @@ export interface UserProfile {
   city: string;
   address?: string | null;
   default_budget: number;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface ChatRequest {

@@ -1,4 +1,6 @@
 
+import math
+
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import uuid4
@@ -22,10 +24,94 @@ from app.services.cart_service import validate_dish_for_user
 DELIVERY_FEE = Decimal("30.00")
 HIGH_VALUE_THRESHOLD = Decimal("2000.00")
 CONFIRMATION_VALIDITY_MINUTES = 5
+AVERAGE_DELIVERY_SPEED_KMH = 20.0
 
 
 def get_utc_now():
     return datetime.now(timezone.utc)
+
+
+def calculate_delivery_eta(
+    db: Session,
+    user: User,
+    restaurant: Restaurant,
+    items: list[dict],
+) -> dict:
+    """
+    Estimate preparation and travel time.
+
+    Preparation assumes dishes are prepared in parallel.
+    Travel time uses straight-line distance and an assumed
+    average speed, not live traffic or actual road distance.
+    """
+
+    dish_ids = [item["dish_id"] for item in items]
+
+    prep_times = (
+        db.query(Dish.prep_minutes)
+        .filter(Dish.id.in_(dish_ids))
+        .all()
+    )
+
+    prep_minutes = max(
+        (row[0] for row in prep_times),
+        default=0,
+    )
+
+    # Do not invent a delivery distance when customer coordinates
+    # are unavailable.
+    if (
+        user.latitude is None
+        or user.longitude is None
+        or restaurant.latitude is None
+        or restaurant.longitude is None
+    ):
+        return {
+            "prep_minutes": prep_minutes,
+            "distance_km": None,
+            "travel_minutes": None,
+            "eta_minutes": None,
+            "eta_method": "coordinates_unavailable",
+        }
+
+    # Haversine distance between customer and restaurant.
+    earth_radius_km = 6371.0
+
+    lat1 = math.radians(user.latitude)
+    lon1 = math.radians(user.longitude)
+    lat2 = math.radians(restaurant.latitude)
+    lon2 = math.radians(restaurant.longitude)
+
+    delta_lat = lat2 - lat1
+    delta_lon = lon2 - lon1
+
+    haversine = (
+        math.sin(delta_lat / 2) ** 2
+        + math.cos(lat1)
+        * math.cos(lat2)
+        * math.sin(delta_lon / 2) ** 2
+    )
+
+    distance_km = (
+        2
+        * earth_radius_km
+        * math.asin(math.sqrt(min(1.0, haversine)))
+    )
+
+    travel_minutes = max(
+        1,
+        math.ceil(
+            distance_km / AVERAGE_DELIVERY_SPEED_KMH * 60
+        ),
+    )
+
+    return {
+        "prep_minutes": prep_minutes,
+        "distance_km": round(distance_km, 2),
+        "travel_minutes": travel_minutes,
+        "eta_minutes": prep_minutes + travel_minutes,
+        "eta_method": "distance_based_estimate",
+    }
 
 
 def validate_delivery_address(
@@ -162,10 +248,17 @@ def preview_order(
 ):
     cart, restaurant, items, subtotal = get_validated_cart(db, user)
 
-    # Validate the address before creating a confirmation.
     address = validate_delivery_address(
         delivery_address,
         user,
+    )
+
+    # Calculate ETA before creating the confirmation.
+    eta = calculate_delivery_eta(
+        db=db,
+        user=user,
+        restaurant=restaurant,
+        items=items,
     )
 
     # Invalidate any older, unused preview for this cart.
@@ -191,6 +284,7 @@ def preview_order(
         "delivery_fee": str(DELIVERY_FEE),
         "total_amount": str(subtotal + DELIVERY_FEE),
         "delivery_address": address,
+        **eta,
     }
 
     confirmation = OrderConfirmation(
@@ -228,6 +322,7 @@ def preview_order(
         "requires_additional_confirmation": (
             subtotal + DELIVERY_FEE > HIGH_VALUE_THRESHOLD
         ),
+        **eta,
     }
 
 
@@ -278,10 +373,17 @@ def place_order(
         confirmation.cart_snapshot.get("delivery_address", "")
     )
 
-    # Revalidate the address when placing the order.
     validated_address = validate_delivery_address(
         current_address,
         user,
+    )
+
+    # Recalculate ETA to ensure the confirmation still matches.
+    current_eta = calculate_delivery_eta(
+        db=db,
+        user=user,
+        restaurant=restaurant,
+        items=items,
     )
 
     current_snapshot = {
@@ -291,12 +393,13 @@ def place_order(
         "delivery_fee": str(DELIVERY_FEE),
         "total_amount": str(subtotal + DELIVERY_FEE),
         "delivery_address": validated_address,
+        **current_eta,
     }
 
     if current_snapshot != confirmation.cart_snapshot:
         raise HTTPException(
             status_code=400,
-            detail="Your cart no longer matches the preview. Preview again.",
+            detail="Your cart or delivery estimate has changed. Preview again.",
         )
 
     total_amount = subtotal + DELIVERY_FEE
@@ -354,6 +457,7 @@ def place_order(
         "total_amount": str(order.total_amount),
         "delivery_address": order.delivery_address,
         "created_at": order.created_at.isoformat(),
+        **current_eta,
     }
 
 
