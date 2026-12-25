@@ -3,8 +3,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api.chat import router as chat_router
 
+from app.api.chat import router as chat_router
 from app.api.restaurants import router as restaurants_router
 from app.api.auth import router as auth_router
 from app.api.cart import router as cart_router
@@ -30,12 +30,13 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Allow the local Vite frontend to call the API.
+# Allow local development and deployed frontend.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
         "http://127.0.0.1:5173",
+        "https://twiggy-genie-frontend-hc3t.onrender.com",
     ],
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
