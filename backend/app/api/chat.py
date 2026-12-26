@@ -11,6 +11,7 @@ from app.agent.mcp_client import TwiggyMCPClient
 from app.agent.tool_executor import TwiggyToolExecutor
 from app.api.dependencies import get_current_user, bearer_scheme
 from app.models.models import User
+from app.config import MCP_SERVER_URL
 from app.schemas.chat import ChatRequest, ChatResponse, ToolTraceItem
 
 
@@ -39,7 +40,10 @@ async def create_chat_session(
     token: str,
     user_city: str,
 ) -> ChatSession:
-    mcp_client = TwiggyMCPClient(token=token)
+    mcp_client = TwiggyMCPClient(
+        token=token,
+        base_url=MCP_SERVER_URL,
+    )
 
     try:
         await mcp_client.connect()
