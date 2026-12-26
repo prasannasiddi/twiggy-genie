@@ -133,6 +133,22 @@ export function sendChatMessage(
   );
 }
 
+export function declineOrderApproval(
+  token: string,
+  conversationId: string,
+  confirmationId: string
+): Promise<ChatResponse> {
+  return apiRequest<ChatResponse>(
+    "/api/chat/decline",
+    token,
+    "POST",
+    {
+      conversation_id: conversationId,
+      confirmation_id: confirmationId,
+    }
+  );
+}
+
 export function getCart(token: string): Promise<CartResponse> {
   return apiRequest<CartResponse>("/api/cart", token);
 }

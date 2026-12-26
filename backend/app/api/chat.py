@@ -12,7 +12,12 @@ from app.agent.tool_executor import TwiggyToolExecutor
 from app.api.dependencies import get_current_user, bearer_scheme
 from app.models.models import User
 from app.config import MCP_SERVER_URL
-from app.schemas.chat import ChatRequest, ChatResponse, ToolTraceItem
+from app.schemas.chat import (
+    ChatRequest,
+    ChatResponse,
+    DeclineApprovalRequest,
+    ToolTraceItem,
+)
 
 
 router = APIRouter(prefix="/api/chat", tags=["Chat"])
@@ -286,4 +291,67 @@ async def chat(
             prompt_tokens=chat_session.agent.last_turn_prompt_tokens,
             response_tokens=chat_session.agent.last_turn_response_tokens,
             total_tokens=chat_session.agent.last_turn_total_tokens,
+        )
+
+@router.post("/decline", response_model=ChatResponse)
+async def decline_order_approval(
+    request: DeclineApprovalRequest,
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    current_user: User = Depends(get_current_user),
+):
+    if not credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication token is required.",
+        )
+
+    session_key = (
+        str(current_user.id),
+        request.conversation_id,
+    )
+
+    chat_session = chat_sessions.get(session_key)
+
+    if chat_session is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation not found or expired. Start a new conversation.",
+        )
+
+    async with chat_session.lock:
+        now = datetime.now(timezone.utc)
+
+        if now - chat_session.last_activity > timedelta(
+            minutes=SESSION_TIMEOUT_MINUTES
+        ):
+            await chat_session.mcp_client.close()
+            chat_sessions.pop(session_key, None)
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Conversation expired. Start a new conversation.",
+            )
+
+        if (
+            not chat_session.pending_confirmation_id
+            or request.confirmation_id
+            != chat_session.pending_confirmation_id
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid or outdated order confirmation.",
+            )
+
+        chat_session.pending_confirmation_id = None
+        chat_session.requires_additional_confirmation = False
+        chat_session.last_activity = now
+
+        return ChatResponse(
+            conversation_id=request.conversation_id,
+            assistant_message=(
+                "Order preview declined. Your cart has not been changed, "
+                "and no order was placed."
+            ),
+            pending_confirmation_id=None,
+            requires_additional_confirmation=False,
+            tool_trace=[],
         )

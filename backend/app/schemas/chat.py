@@ -27,3 +27,7 @@ class ChatResponse(BaseModel):
     prompt_tokens: int = 0
     response_tokens: int = 0
     total_tokens: int = 0
+
+class DeclineApprovalRequest(BaseModel):
+    conversation_id: str = Field(min_length=1, max_length=100)
+    confirmation_id: str = Field(min_length=1)

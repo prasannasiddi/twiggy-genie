@@ -6,6 +6,7 @@ import {
   getCurrentUser,
   getCart,
   sendChatMessage,
+  declineOrderApproval,
   updateCartItem,
   removeCartItem,
   type UserProfile,
@@ -249,6 +250,61 @@ function App() {
     }
   }
 
+  async function handleDeclineOrder() {
+    const token = authTokenRef.current
+    const confirmationId = pendingConfirmationId
+    const currentConversationId = conversationId
+
+    if (
+      !token ||
+      !confirmationId ||
+      !currentConversationId ||
+      sending
+    ) {
+      return
+    }
+
+    setSending(true)
+
+    try {
+      const response = await declineOrderApproval(
+        token,
+        currentConversationId,
+        confirmationId
+      )
+
+      setPendingConfirmationId(response.pending_confirmation_id)
+      setRequiresHighValueConfirmation(
+        response.requires_additional_confirmation
+      )
+
+      setMessages((previous) => [
+        ...previous,
+        {
+          id: Date.now(),
+          role: 'assistant',
+          content: response.assistant_message,
+        },
+      ])
+    } catch (error) {
+      console.error('Order decline failed:', error)
+
+      setMessages((previous) => [
+        ...previous,
+        {
+          id: Date.now() + 1,
+          role: 'assistant',
+          content:
+            error instanceof Error
+              ? `Could not decline the order preview: ${error.message}`
+              : 'I could not decline the order preview. Please try again.',
+        },
+      ])
+    } finally {
+      setSending(false)
+    }
+  }
+
   async function handleQuantityChange(
     dishId: string,
     quantity: number
@@ -449,13 +505,10 @@ function App() {
                   : 'Approve and place order'}
               </button>
               <button
-                onClick={() => {
-                  setPendingConfirmationId(null)
-                  setRequiresHighValueConfirmation(false)
-                }}
+                onClick={handleDeclineOrder}
                 disabled={sending}
               >
-                Not now
+                {sending ? 'Please wait...' : 'Not now'}
               </button>
             </div>
           )}
