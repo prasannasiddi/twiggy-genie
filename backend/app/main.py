@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from mcp.server.transport_security import TransportSecuritySettings
 
 from app.api.chat import router as chat_router
 from app.api.restaurants import router as restaurants_router
@@ -12,11 +13,24 @@ from app.api.orders import router as orders_router
 from app.mcp.server import mcp
 
 
-# Create the MCP application and its session manager.
-mcp_app = mcp.streamable_http_app()
+# Configure MCP transport security.
+mcp_app = mcp.streamable_http_app(
+    transport_security=TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=[
+            "twiggy-genie-api-ddr9.onrender.com",
+            "localhost:8000",
+            "127.0.0.1:8000",
+        ],
+        allowed_origins=[
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            "https://twiggy-genie-frontend-hc3t.onrender.com",
+        ],
+    )
+)
 
 
-# Connect the MCP lifecycle to FastAPI's lifecycle.
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     async with mcp_app.router.lifespan_context(mcp_app):
@@ -30,7 +44,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Allow local development and deployed frontend.
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
