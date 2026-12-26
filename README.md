@@ -13,6 +13,36 @@ The application combines a Gemini-powered conversational agent with a FastAPI ba
 
 The backend may take a short time to respond after inactivity because it is hosted on a free deployment instance.
 
+## Evaluator Access
+
+Evaluators can obtain a temporary access token without creating a permanent account or using shared credentials.
+
+**Token endpoint:** `POST https://twiggy-genie-api-ddr9.onrender.com/api/eval/token`
+
+**Example request body:**
+
+```json
+{
+  "diet": "veg",
+  "allergens": [],
+  "city": "Hyderabad",
+  "budget": 500
+}
+```
+
+The `latitude` and `longitude` fields are optional. Providing delivery coordinates allows the application to calculate an estimated delivery time.
+
+**How to obtain a token:**
+1. Open the backend API documentation: https://twiggy-genie-api-ddr9.onrender.com/docs
+2. Find `POST /api/eval/token` and select **Try it out**.
+3. Enter the example request body and select **Execute**.
+4. Copy the `token` value from the response.
+5. Use the token as a Bearer token when accessing protected API endpoints.
+
+The endpoint creates a new evaluation user for each request. No shared evaluator password or permanent test account is required.
+
+Alternatively, users can register through the application's signup flow and log in with their own credentials.
+
 ## Key Features
 
 - **Restaurant discovery:** Search restaurants by city, cuisine, rating, and availability.
